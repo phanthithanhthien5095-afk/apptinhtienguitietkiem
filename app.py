@@ -1,21 +1,18 @@
 
 import streamlit as st
 import pandas as pd
-
-import plotly.graph_objects as go
-from datetime import date, datetime, timedelta
-from dateutil.relativedelta import relativedelta
-from io import BytesIO
+import plotly.express as px
 import calendar
 import math
-import json
+from datetime import date, datetime, timedelta
+from io import BytesIO
 
-# ============================================================
-# 1. CẤU HÌNH ỨNG DỤNG
-# ============================================================
+# =========================================================
+# 1. CẤU HÌNH
+# =========================================================
 
 st.set_page_config(
-    page_title="Smart Deposit | Ngân hàng số",
+    page_title="SMART DEPOSIT - Quản lý tiền gửi",
     page_icon="🏦",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -23,325 +20,354 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap');
 
-    html, body, [class*="css"] {
-        font-family: 'Be Vietnam Pro', sans-serif;
-    }
+html, body, [class*="css"] {
+    font-family: 'Be Vietnam Pro', sans-serif;
+}
 
-    .main {
-        background-color: #f5f7fb;
-    }
+.stApp {
+    background: #f5f7fb;
+}
 
-    .block-container {
-        padding-top: 1.5rem;
-        padding-bottom: 3rem;
-    }
+.block-container {
+    padding-top: 1.5rem;
+    padding-bottom: 3rem;
+}
 
-    .hero {
-        background: linear-gradient(120deg, #102c54, #1769aa);
-        padding: 28px;
-        border-radius: 16px;
-        color: white;
-        margin-bottom: 22px;
-    }
+.hero {
+    background: linear-gradient(120deg, #102c54, #1769aa);
+    padding: 28px;
+    border-radius: 16px;
+    color: white;
+    margin-bottom: 22px;
+}
 
-    .hero h1 {
-        color: white;
-        font-size: 30px;
-        margin-bottom: 5px;
-    }
+.hero h1 {
+    color: white;
+    font-size: 30px;
+    font-weight: 800;
+}
 
-    .hero p {
-        color: #dceafa;
-        margin: 0;
-    }
+.hero p {
+    color: #e0ecfa;
+    margin-bottom: 0;
+}
 
-    .metric-card {
-        background: white;
-        border: 1px solid #e7ebf2;
-        border-radius: 13px;
-        padding: 17px;
-        min-height: 115px;
-        box-shadow: 0 2px 8px rgba(0,0,0,.025);
-    }
+.info-box {
+    background: #eaf3ff;
+    border-left: 4px solid #2678c8;
+    padding: 15px;
+    border-radius: 8px;
+    margin: 10px 0;
+}
 
-    .metric-label {
-        color: #64748b;
-        font-size: 13px;
-        margin-bottom: 8px;
-    }
+.success-box {
+    background: #e9f8f0;
+    border-left: 4px solid #15965b;
+    padding: 18px;
+    border-radius: 8px;
+    margin: 10px 0;
+}
 
-    .metric-value {
-        font-size: 23px;
-        font-weight: 800;
-        color: #12345a;
-    }
+.warning-box {
+    background: #fff6e5;
+    border-left: 4px solid #e8a32a;
+    padding: 15px;
+    border-radius: 8px;
+    margin: 10px 0;
+}
 
-    .metric-sub {
-        color: #16a36a;
-        font-size: 12px;
-        margin-top: 5px;
-    }
+.result-number {
+    font-size: 28px;
+    font-weight: 800;
+    color: #087443;
+}
 
-    .section-title {
-        color: #15365e;
-        font-size: 19px;
-        font-weight: 700;
-        margin-top: 15px;
-        margin-bottom: 12px;
-    }
+.section-title {
+    font-size: 19px;
+    font-weight: 700;
+    color: #15365e;
+    margin-top: 10px;
+    margin-bottom: 12px;
+}
 
-    .info-box {
-        background: #eaf3ff;
-        padding: 15px;
-        border-radius: 10px;
-        border-left: 4px solid #2678c8;
-        margin: 10px 0;
-    }
+div[data-testid="stMetric"] {
+    background: white;
+    border: 1px solid #e7ebf2;
+    padding: 12px;
+    border-radius: 10px;
+}
 
-    .success-box {
-        background: #e9f8f0;
-        padding: 15px;
-        border-radius: 10px;
-        border-left: 4px solid #15965b;
-    }
+.stButton button {
+    border-radius: 8px;
+    font-weight: 600;
+}
 
-    .warning-box {
-        background: #fff6e5;
-        padding: 15px;
-        border-radius: 10px;
-        border-left: 4px solid #e8a32a;
-    }
-
-    div[data-testid="stMetric"] {
-        background: white;
-        padding: 12px;
-        border-radius: 12px;
-        border: 1px solid #e7ebf2;
-    }
-
-    .stButton button {
-        border-radius: 9px;
-        font-weight: 600;
-    }
-
-    footer {
-        visibility: hidden;
-    }
+footer {
+    visibility: hidden;
+}
 </style>
 """, unsafe_allow_html=True)
 
 
-# ============================================================
-# 2. HÀM XỬ LÝ VÀ ĐỊNH DẠNG
-# ============================================================
+# =========================================================
+# 2. CÁC HÀM TIỆN ÍCH
+# =========================================================
 
 def money(value):
     return f"{value:,.0f} đ".replace(",", ".")
 
 
-def percent(value):
+def fmt_date(value):
+    return value.strftime("%d/%m/%Y")
+
+
+def fmt_percent(value):
     return f"{value:.2f}%"
 
 
 def add_months(start_date, months):
-    return start_date + relativedelta(months=months)
-
-
-def year_fraction(start, end, convention="Actual/365"):
     """
-    Tính tỷ lệ thời gian theo Actual/365 hoặc Actual/Actual.
-    Actual/Actual chia ngày gửi theo từng năm lịch.
+    Cộng tháng và xử lý trường hợp tháng mới ít ngày hơn.
+    Ví dụ: 31/01 + 1 tháng = 28/02 hoặc 29/02.
     """
-    if end <= start:
-        return 0
+    month_index = start_date.month - 1 + months
+    year = start_date.year + month_index // 12
+    month = month_index % 12 + 1
 
-    if convention == "Actual/365":
-        return (end - start).days / 365
-
-    total = 0
-    current = start
-
-    while current < end:
-        next_year = date(current.year + 1, 1, 1)
-        segment_end = min(end, next_year)
-        denominator = 366 if calendar.isleap(current.year) else 365
-        total += (segment_end - current).days / denominator
-        current = segment_end
-
-    return total
-
-
-def calculate_interest(principal, rate, start, end, convention):
-    return principal * (rate / 100) * year_fraction(
-        start, end, convention
+    day = min(
+        start_date.day,
+        calendar.monthrange(year, month)[1]
     )
 
-
-def format_date(d):
-    return d.strftime("%d/%m/%Y")
+    return date(year, month, day)
 
 
-def interest_schedule(principal, rate, start, maturity, frequency,
-                      convention):
+def get_term_months(term):
+    if term == "Không kỳ hạn":
+        return 0
+
+    try:
+        return int(term.split()[0])
+    except (ValueError, IndexError):
+        raise ValueError("Kỳ hạn không hợp lệ.")
+
+
+def get_maturity_date(start_date, term):
+    months = get_term_months(term)
+
+    if months == 0:
+        return start_date + timedelta(days=30)
+
+    return add_months(start_date, months)
+
+
+def calculate_interest(principal, rate, start_date, end_date):
     """
-    Tạo lịch chi trả lãi theo tháng hoặc quý.
+    Công thức:
+    Tiền lãi = Tiền gốc x Lãi suất năm x Số ngày / 365
     """
+    days = (end_date - start_date).days
+
+    if days <= 0:
+        return 0
+
+    return principal * (rate / 100) * days / 365
+
+
+def build_schedule(
+    principal,
+    rate,
+    start_date,
+    maturity_date,
+    payment_method,
+    tax_rate
+):
+    """
+    Tạo lịch trả lãi dự kiến.
+    Hàng tháng: mỗi kỳ một tháng.
+    Hàng quý: mỗi kỳ ba tháng.
+    Cuối kỳ: trả một lần khi đáo hạn.
+    Đầu kỳ: trả lãi ngay ngày gửi.
+    """
+
     schedule = []
-    current = start
 
-    if frequency == "Cuối kỳ":
+    if payment_method == "Đầu kỳ":
         interest = calculate_interest(
-            principal, rate, start, maturity, convention
+            principal, rate, start_date, maturity_date
         )
+
         schedule.append({
-            "Ngày trả lãi": format_date(maturity),
-            "Số ngày": (maturity - start).days,
-            "Tiền lãi": interest
+            "Kỳ trả lãi": 1,
+            "Ngày trả lãi": fmt_date(start_date),
+            "Số ngày": (maturity_date - start_date).days,
+            "Lãi trước thuế": interest,
+            "Thuế": interest * tax_rate / 100,
+            "Lãi thực nhận": interest * (1 - tax_rate / 100)
         })
+
         return schedule
 
-    interval = 1 if frequency == "Hàng tháng" else 3
+    if payment_method == "Cuối kỳ":
+        intervals = [maturity_date]
 
-    while current < maturity:
-        next_date = min(add_months(current, interval), maturity)
+    else:
+        interval = 1 if payment_method == "Hàng tháng" else 3
 
+        intervals = []
+        current = start_date
+
+        while current < maturity_date:
+            next_date = min(
+                add_months(current, interval),
+                maturity_date
+            )
+
+            intervals.append(next_date)
+            current = next_date
+
+    previous_date = start_date
+
+    for index, payment_date in enumerate(intervals, start=1):
         interest = calculate_interest(
-            principal, rate, current, next_date, convention
+            principal,
+            rate,
+            previous_date,
+            payment_date
         )
 
+        tax = interest * tax_rate / 100
+
         schedule.append({
-            "Ngày trả lãi": format_date(next_date),
-            "Số ngày": (next_date - current).days,
-            "Tiền lãi": interest
+            "Kỳ trả lãi": index,
+            "Ngày trả lãi": fmt_date(payment_date),
+            "Số ngày": (payment_date - previous_date).days,
+            "Lãi trước thuế": interest,
+            "Thuế": tax,
+            "Lãi thực nhận": interest - tax
         })
 
-        current = next_date
+        previous_date = payment_date
 
     return schedule
 
 
-def create_excel(dataframes):
+def make_excel(sheets):
     output = BytesIO()
 
-    with pd.ExcelWriter(output, engine="openpyxl") as writer:
-        for sheet_name, df in dataframes.items():
-            df.to_excel(writer, sheet_name=sheet_name, index=False)
+    with pd.ExcelWriter(
+        output,
+        engine="openpyxl"
+    ) as writer:
+
+        for sheet_name, dataframe in sheets.items():
+            dataframe.to_excel(
+                writer,
+                sheet_name=sheet_name[:31],
+                index=False
+            )
 
     output.seek(0)
     return output.getvalue()
 
 
-def create_pdf(info):
+def make_pdf(result):
     """
-    Xuất phiếu tính toán PDF.
+    Xuất PDF bằng font mặc định để tránh lỗi font
+    trên các máy không có font tiếng Việt.
+    Nội dung PDF sử dụng tiếng Việt không dấu.
     """
     try:
         from reportlab.lib.pagesizes import A4
+        from reportlab.lib import colors
         from reportlab.platypus import (
-            SimpleDocTemplate, Paragraph, Spacer, Table,
+            SimpleDocTemplate,
+            Paragraph,
+            Spacer,
+            Table,
             TableStyle
         )
-        from reportlab.lib import colors
         from reportlab.lib.styles import getSampleStyleSheet
         from reportlab.lib.enums import TA_CENTER
-        from reportlab.pdfbase import pdfmetrics
-        from reportlab.pdfbase.ttfonts import TTFont
-        import os
 
         output = BytesIO()
 
-        doc = SimpleDocTemplate(
+        document = SimpleDocTemplate(
             output,
             pagesize=A4,
-            rightMargin=40,
-            leftMargin=40,
+            rightMargin=35,
+            leftMargin=35,
             topMargin=40,
             bottomMargin=40
         )
 
         styles = getSampleStyleSheet()
 
-        # Thử sử dụng font Unicode nếu máy có cài font.
-        font_name = "Helvetica"
-        candidates = [
-            "C:/Windows/Fonts/arial.ttf",
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-            "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf"
+        title = styles["Title"]
+        title.alignment = TA_CENTER
+
+        story = [
+            Paragraph(
+                "SMART DEPOSIT - PHIEU TINH TIEN GUI",
+                title
+            ),
+            Spacer(1, 20)
         ]
-
-        for path in candidates:
-            if os.path.exists(path):
-                try:
-                    pdfmetrics.registerFont(TTFont("Vietnamese", path))
-                    font_name = "Vietnamese"
-                    break
-                except Exception:
-                    pass
-
-        story = []
-
-        title_style = styles["Title"]
-        title_style.alignment = TA_CENTER
-        title_style.fontName = font_name
-
-        normal = styles["Normal"]
-        normal.fontName = font_name
-
-        story.append(Paragraph(
-            "PHIEU TINH TOAN TIEN GUI TIET KIEM",
-            title_style
-        ))
-        story.append(Spacer(1, 20))
 
         rows = [
             ["THONG TIN", "GIA TRI"],
-            ["Ma giao dich", info["Mã giao dịch"]],
-            ["Khach hang", info["Khách hàng"]],
-            ["So tien gui", money(info["Tiền gửi"])],
-            ["Ky han", info["Kỳ hạn"]],
-            ["Lai suat", percent(info["Lãi suất"])],
-            ["Ngay gui", info["Ngày gửi"]],
-            ["Ngay dao han", info["Ngày đáo hạn"]],
-            ["So ngay gui", str(info["Số ngày"])],
-            ["Phuong thuc tra lai", info["Phương thức trả lãi"]],
-            ["Tien lai du kien", money(info["Tiền lãi"])],
-            ["Tien goc", money(info["Tiền gốc"])],
-            ["Tong tien nhan", money(info["Tổng nhận"])],
+            ["Ma giao dich", str(result["Mã giao dịch"])],
+            ["Khach hang", str(result["Khách hàng"])],
+            ["CCCD/Ma khach hang", str(result["CCCD/Mã KH"])],
+            ["So dien thoai", str(result["Số điện thoại"])],
+            ["So tien gui", money(result["Tiền gửi"])],
+            ["Ky han", str(result["Kỳ hạn"])],
+            ["Lai suat", fmt_percent(result["Lãi suất"])],
+            ["Ngay gui", str(result["Ngày gửi"])],
+            ["Ngay dao han", str(result["Ngày đáo hạn"])],
+            ["So ngay gui", str(result["Số ngày"])],
+            ["Phuong thuc tra lai", str(result["Phương thức trả lãi"])],
+            ["Tien lai truoc thue", money(result["Tiền lãi"])],
+            ["Thue", money(result["Thuế"])],
+            ["Tien lai thuc nhan", money(result["Lãi thực nhận"])],
+            ["Tong dong tien nhan", money(result["Tổng dòng tiền nhận"])]
         ]
 
-        table = Table(rows, colWidths=[180, 310])
+        table = Table(rows, colWidths=[190, 300])
 
         table.setStyle(TableStyle([
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#15365e")),
             ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-            ("FONTNAME", (0, 0), (-1, -1), font_name),
-            ("FONTSIZE", (0, 0), (-1, -1), 9),
             ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-            ("BACKGROUND", (0, 1), (-1, -1), colors.white),
-            ("PADDING", (0, 0), (-1, -1), 9),
+            ("PADDING", (0, 0), (-1, -1), 8),
+            ("FONTSIZE", (0, 0), (-1, -1), 9),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE")
         ]))
 
         story.append(table)
-        story.append(Spacer(1, 25))
+        story.append(Spacer(1, 20))
+
         story.append(Paragraph(
             "Luu y: Day la phieu tinh toan tham khao, "
-            "khong thay the chung tu giao dich chinh thuc cua ngan hang.",
-            normal
+            "khong phai chung tu giao dich chinh thuc cua ngan hang.",
+            styles["Normal"]
         ))
 
-        doc.build(story)
+        document.build(story)
+
         output.seek(0)
         return output.getvalue()
 
-    except Exception:
+    except Exception as error:
+        st.error(f"Lỗi tạo PDF: {error}")
         return None
 
 
-# ============================================================
-# 3. DỮ LIỆU MẶC ĐỊNH
-# ============================================================
+# =========================================================
+# 3. DỮ LIỆU BAN ĐẦU
+# =========================================================
 
 DEFAULT_RATES = {
     "Không kỳ hạn": 0.2,
@@ -363,401 +389,370 @@ if "rates" not in st.session_state:
 if "history" not in st.session_state:
     st.session_state.history = []
 
-if "transaction_result" not in st.session_state:
-    st.session_state.transaction_result = None
+if "result" not in st.session_state:
+    st.session_state.result = None
+
+if "schedule" not in st.session_state:
+    st.session_state.schedule = []
 
 
-# ============================================================
+# =========================================================
 # 4. SIDEBAR
-# ============================================================
+# =========================================================
 
 with st.sidebar:
+
     st.markdown("## 🏦 SMART DEPOSIT")
-    st.caption("Hệ thống quản lý tiền gửi thông minh")
+    st.caption("Hệ thống tính toán tiền gửi ngân hàng")
 
     st.divider()
 
     role = st.selectbox(
-        "Chế độ sử dụng",
-        ["Khách hàng", "Nhân viên ngân hàng", "Quản trị viên"]
+        "Vai trò sử dụng",
+        [
+            "Khách hàng",
+            "Nhân viên ngân hàng",
+            "Quản trị viên"
+        ]
     )
 
     st.divider()
 
-    st.markdown("### ⚙️ Cài đặt")
-
-    currency = st.selectbox(
-        "Đơn vị tiền tệ",
-        ["VND"]
-    )
-
-    convention = st.selectbox(
-        "Quy ước tính ngày",
-        ["Actual/365", "Actual/Actual"]
-    )
+    st.markdown("### ⚙️ Cấu hình")
 
     st.info(
-        "Lãi suất trong ứng dụng là dữ liệu mẫu. "
-        "Cần cập nhật theo biểu lãi suất chính thức "
-        "của ngân hàng trước khi tư vấn hoặc giao dịch."
+        "Lãi suất mặc định là dữ liệu minh họa. "
+        "Vui lòng cập nhật biểu lãi suất thực tế "
+        "trước khi sử dụng trong nghiệp vụ ngân hàng."
     )
 
-    st.divider()
-
-    st.caption("Smart Deposit v1.0")
-    st.caption("© 2026 - Deposit Calculator")
+    st.caption("SMART DEPOSIT v2.0")
 
 
-# ============================================================
+# =========================================================
 # 5. HEADER
-# ============================================================
+# =========================================================
 
 st.markdown("""
 <div class="hero">
     <h1>🏦 SMART DEPOSIT</h1>
-    <p>Giải pháp tính toán và quản lý tiền gửi tiết kiệm thông minh</p>
-    <p>Minh bạch • Chính xác • Thuận tiện • Tối ưu lợi nhuận</p>
+    <p>Hệ thống tính toán và quản lý tiền gửi tiết kiệm</p>
+    <p>Minh bạch • Chính xác • Thuận tiện • Thân thiện</p>
 </div>
 """, unsafe_allow_html=True)
 
 
-# ============================================================
-# 6. TABS CHỨC NĂNG
-# ============================================================
+# =========================================================
+# 6. CÁC TAB
+# =========================================================
 
-tabs = st.tabs([
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
     "📊 Tổng quan",
     "🧮 Tính tiền gửi",
     "📈 So sánh kỳ hạn",
     "💸 Rút trước hạn",
-    "📋 Lịch sử giao dịch",
-    "⚙️ Quản lý lãi suất"
+    "📋 Lịch sử",
+    "⚙️ Lãi suất"
 ])
 
 
-# ============================================================
-# TAB 1: TỔNG QUAN
-# ============================================================
+# =========================================================
+# TAB 1 - DASHBOARD
+# =========================================================
 
-with tabs[0]:
+with tab1:
 
-    st.markdown("### Tổng quan hệ thống")
+    st.markdown("### 📊 Tổng quan hoạt động")
 
     history = st.session_state.history
 
     total_transactions = len(history)
-    total_principal = sum(x["Tiền gửi"] for x in history)
-    total_interest = sum(x["Tiền lãi"] for x in history)
+
+    total_principal = sum(
+        item["Tiền gửi"] for item in history
+    )
+
+    total_interest = sum(
+        item["Tiền lãi"] for item in history
+    )
+
+    average_rate = (
+        sum(item["Lãi suất"] for item in history) / total_transactions
+        if total_transactions > 0 else 0
+    )
 
     c1, c2, c3, c4 = st.columns(4)
 
-    with c1:
-        st.metric("Số giao dịch", f"{total_transactions:,}")
-
-    with c2:
-        st.metric("Tổng tiền gửi", money(total_principal))
-
-    with c3:
-        st.metric("Tổng lãi dự kiến", money(total_interest))
-
-    with c4:
-        avg_rate = (
-            sum(x["Lãi suất"] for x in history) / total_transactions
-            if total_transactions else 0
-        )
-        st.metric("Lãi suất bình quân", percent(avg_rate))
+    c1.metric("Số giao dịch", total_transactions)
+    c2.metric("Tổng tiền gửi", money(total_principal))
+    c3.metric("Tổng tiền lãi", money(total_interest))
+    c4.metric("Lãi suất bình quân", fmt_percent(average_rate))
 
     st.divider()
 
     left, right = st.columns([1.4, 1])
 
     with left:
-        st.markdown("#### 📊 Biểu đồ tiền gửi theo kỳ hạn")
+
+        st.markdown("#### 📈 Biểu đồ tiền gửi")
 
         if history:
+
             df = pd.DataFrame(history)
 
             chart = px.bar(
                 df,
-                x="Kỳ hạn",
+                x="Mã giao dịch",
                 y="Tiền gửi",
                 color="Kỳ hạn",
-                title="Giá trị tiền gửi theo giao dịch",
-                text_auto=".2s"
+                title="Giá trị tiền gửi theo giao dịch"
             )
 
-            chart.update_layout(
-                showlegend=False,
-                height=350,
-                xaxis_title="Kỳ hạn",
-                yaxis_title="Số tiền (VND)"
-            )
+            chart.update_layout(height=380)
 
-            st.plotly_chart(chart, use_container_width=True)
+            st.plotly_chart(
+                chart,
+                use_container_width=True
+            )
 
         else:
-            st.info("Chưa có giao dịch. Hãy tạo giao dịch đầu tiên!")
+            st.info(
+                "Chưa có dữ liệu. Hãy tạo giao dịch đầu tiên."
+            )
 
     with right:
+
         st.markdown("#### 💡 Gợi ý tài chính")
 
         st.markdown("""
         <div class="info-box">
         <b>1. Chia nhỏ khoản tiền gửi</b><br>
-        Có thể chia tiền thành nhiều sổ để linh hoạt
-        khi cần rút trước hạn.
+        Giúp khách hàng chủ động hơn khi cần sử dụng vốn.
         </div>
+
         <div class="success-box">
-        <b>2. Lựa chọn kỳ hạn phù hợp</b><br>
-        Kỳ hạn dài thường có lãi suất cao hơn,
-        nhưng cần cân nhắc nhu cầu sử dụng vốn.
+        <b>2. Chọn kỳ hạn phù hợp</b><br>
+        Cân nhắc giữa lợi nhuận và nhu cầu thanh khoản.
         </div>
+
         <div class="warning-box">
-        <b>3. Lưu ý rút trước hạn</b><br>
-        Tiền rút trước hạn có thể chỉ được hưởng
-        lãi suất không kỳ hạn theo quy định ngân hàng.
+        <b>3. Chú ý rút trước hạn</b><br>
+        Lãi suất áp dụng có thể thay đổi đáng kể.
         </div>
         """, unsafe_allow_html=True)
 
-    st.markdown("#### 🕒 Giao dịch gần đây")
+    st.markdown("#### Giao dịch gần đây")
 
     if history:
+
         st.dataframe(
             pd.DataFrame(history).tail(10),
             use_container_width=True,
             hide_index=True
         )
+
     else:
-        st.caption("Chưa có dữ liệu giao dịch.")
+        st.caption("Chưa có giao dịch nào.")
 
 
-# ============================================================
-# TAB 2: TÍNH TIỀN GỬI
-# ============================================================
+# =========================================================
+# TAB 2 - TÍNH TIỀN GỬI
+# =========================================================
 
-with tabs[1]:
+with tab2:
 
-    st.markdown("### 🧮 Công cụ tính tiền gửi ngân hàng")
+    st.markdown("### 🧮 Công cụ tính tiền gửi")
 
-    col1, col2 = st.columns([1.05, 1])
+    col1, col2 = st.columns([1, 1])
 
     with col1:
 
         st.markdown("#### 1. Thông tin khách hàng")
 
-        customer_name = st.text_input(
-            "Họ và tên khách hàng",
-            placeholder="Nguyễn Văn A"
-        )
+        with st.form("deposit_form"):
 
-        customer_id = st.text_input(
-            "Số CCCD / Mã khách hàng",
-            placeholder="Nhập mã khách hàng (không bắt buộc)"
-        )
+            customer_name = st.text_input(
+                "Họ và tên khách hàng",
+                placeholder="Nguyễn Văn A"
+            )
 
-        phone = st.text_input(
-            "Số điện thoại",
-            placeholder="09xxxxxxxx"
-        )
+            customer_id = st.text_input(
+                "CCCD / Mã khách hàng",
+                placeholder="Nhập mã khách hàng"
+            )
 
-        transaction_code = st.text_input(
-            "Mã giao dịch",
-            value="SD" + datetime.now().strftime("%Y%m%d%H%M%S")
-        )
+            phone = st.text_input(
+                "Số điện thoại",
+                placeholder="09xxxxxxxx"
+            )
 
-        st.markdown("#### 2. Thông tin tiền gửi")
+            transaction_code = st.text_input(
+                "Mã giao dịch",
+                value="SD" + datetime.now().strftime("%Y%m%d%H%M%S")
+            )
 
-        principal = st.number_input(
-            "Số tiền gửi (VND)",
-            min_value=100000,
-            max_value=1000000000000,
-            value=100000000,
-            step=1000000,
-            format="%d"
-        )
+            st.markdown("#### 2. Thông tin tiền gửi")
 
-        term = st.selectbox(
-            "Kỳ hạn gửi",
-            list(st.session_state.rates.keys()),
-            index=list(st.session_state.rates.keys()).index("12 tháng")
-            if "12 tháng" in st.session_state.rates else 0
-        )
+            principal = st.number_input(
+                "Số tiền gửi (VND)",
+                min_value=100000,
+                max_value=1000000000000,
+                value=100000000,
+                step=1000000
+            )
 
-        default_rate = st.session_state.rates[term]
-
-        rate = st.number_input(
-            "Lãi suất (%/năm)",
-            min_value=0.0,
-            max_value=30.0,
-            value=float(default_rate),
-            step=0.05,
-            format="%.2f"
-        )
-
-        deposit_date = st.date_input(
-            "Ngày bắt đầu gửi",
-            value=date.today()
-        )
-
-        payment_method = st.selectbox(
-            "Phương thức trả lãi",
-            [
-                "Cuối kỳ",
-                "Hàng tháng",
-                "Hàng quý",
-                "Đầu kỳ"
-            ]
-        )
-
-        renewal = st.selectbox(
-            "Phương thức đáo hạn",
-            [
-                "Tất toán khi đến hạn",
-                "Tái tục gốc",
-                "Tái tục cả gốc và lãi"
-            ]
-        )
-
-        st.markdown("#### 3. Tùy chọn nâng cao")
-
-        early_rate = st.number_input(
-            "Lãi suất rút trước hạn (%/năm)",
-            min_value=0.0,
-            max_value=10.0,
-            value=0.2,
-            step=0.05
-        )
-
-        tax_rate = st.number_input(
-            "Thuế khấu trừ (% nếu áp dụng)",
-            min_value=0.0,
-            max_value=100.0,
-            value=0.0,
-            step=0.5
-        )
-
-        calculate_button = st.button(
-            "🧮 TÍNH TOÁN TIỀN GỬI",
-            type="primary",
-            use_container_width=True
-        )
-
-    # --------------------------------------------------------
-    # KẾT QUẢ
-    # --------------------------------------------------------
-
-    with col2:
-
-        st.markdown("#### 📑 Kết quả tính toán")
-
-        if calculate_button:
-
-            if payment_method == "Đầu kỳ":
-                # Tính lãi dự kiến trả ngay từ đầu.
-                maturity = add_months(
-                    deposit_date,
-                    int(term.split()[0])
-                ) if term != "Không kỳ hạn" else deposit_date + timedelta(days=30)
-
-                days = (maturity - deposit_date).days
-
-                gross_interest = calculate_interest(
-                    principal, rate, deposit_date, maturity, convention
+            term = st.selectbox(
+                "Kỳ hạn gửi",
+                list(st.session_state.rates.keys()),
+                index=(
+                    list(st.session_state.rates.keys()).index("12 tháng")
+                    if "12 tháng" in st.session_state.rates else 0
                 )
+            )
 
-                interest_paid = gross_interest
-                maturity_interest = 0
+            rate = st.number_input(
+                "Lãi suất (%/năm)",
+                min_value=0.0,
+                max_value=30.0,
+                value=float(st.session_state.rates[term]),
+                step=0.05,
+                format="%.2f"
+            )
 
+            deposit_date = st.date_input(
+                "Ngày bắt đầu gửi",
+                value=date.today()
+            )
+
+            payment_method = st.selectbox(
+                "Phương thức trả lãi",
+                [
+                    "Cuối kỳ",
+                    "Hàng tháng",
+                    "Hàng quý",
+                    "Đầu kỳ"
+                ]
+            )
+
+            renewal = st.selectbox(
+                "Phương thức đáo hạn",
+                [
+                    "Tất toán khi đến hạn",
+                    "Tái tục gốc",
+                    "Tái tục cả gốc và lãi"
+                ]
+            )
+
+            tax_rate = st.number_input(
+                "Thuế khấu trừ (% nếu áp dụng)",
+                min_value=0.0,
+                max_value=100.0,
+                value=0.0,
+                step=0.5
+            )
+
+            submitted = st.form_submit_button(
+                "🧮 TÍNH TOÁN TIỀN GỬI",
+                type="primary",
+                use_container_width=True
+            )
+
+    # Xử lý tính toán bên ngoài form
+    if submitted:
+
+        try:
+
+            if not transaction_code.strip():
+                raise ValueError("Vui lòng nhập mã giao dịch.")
+
+            if deposit_date > date.today():
+                raise ValueError("Ngày gửi không được ở tương lai.")
+
+            if not customer_name.strip():
+                customer_name = "Khách hàng"
+
+            if term == "Không kỳ hạn":
+                maturity = deposit_date + timedelta(days=30)
             else:
-                maturity = add_months(
-                    deposit_date,
-                    int(term.split()[0])
-                ) if term != "Không kỳ hạn" else deposit_date + timedelta(days=30)
+                maturity = get_maturity_date(deposit_date, term)
 
-                days = (maturity - deposit_date).days
+            if maturity <= deposit_date:
+                raise ValueError("Ngày đáo hạn không hợp lệ.")
 
-                gross_interest = calculate_interest(
-                    principal, rate, deposit_date, maturity, convention
-                )
+            days = (maturity - deposit_date).days
 
-                if payment_method == "Cuối kỳ":
-                    interest_paid = 0
-                    maturity_interest = gross_interest
+            schedule = build_schedule(
+                principal,
+                rate,
+                deposit_date,
+                maturity,
+                payment_method,
+                tax_rate
+            )
 
-                else:
-                    interest_paid = 0
-                    maturity_interest = 0
+            gross_interest = sum(
+                item["Lãi trước thuế"] for item in schedule
+            )
 
-            tax = gross_interest * tax_rate / 100
-            net_interest = gross_interest - tax
+            total_tax = sum(
+                item["Thuế"] for item in schedule
+            )
 
+            net_interest = gross_interest - total_tax
+
+            # Số tiền nhận tại ngày đáo hạn
             if payment_method == "Cuối kỳ":
-                amount_at_maturity = principal + net_interest
+                maturity_payment = principal + net_interest
             else:
-                amount_at_maturity = principal + (
-                    net_interest if payment_method == "Đầu kỳ" else 0
-                )
+                maturity_payment = principal
 
-            # Lịch chi trả lãi
-            if payment_method == "Đầu kỳ":
-                schedule = [{
-                    "Ngày trả lãi": format_date(deposit_date),
-                    "Số ngày": days,
-                    "Tiền lãi": gross_interest
-                }]
-            elif payment_method == "Cuối kỳ":
-                schedule = interest_schedule(
-                    principal, rate, deposit_date, maturity,
-                    "Cuối kỳ", convention
-                )
-            else:
-                schedule = interest_schedule(
-                    principal, rate, deposit_date, maturity,
-                    payment_method, convention
-                )
-
-            # Trường hợp trả lãi định kỳ
-            if payment_method in ["Hàng tháng", "Hàng quý"]:
-                for item in schedule:
-                    item["Tiền lãi sau thuế"] = (
-                        item["Tiền lãi"] * (1 - tax_rate / 100)
-                    )
+            # Tổng dòng tiền trong toàn bộ thời gian gửi
+            total_cashflow = principal + net_interest
 
             result = {
-                "Mã giao dịch": transaction_code,
-                "Khách hàng": customer_name or "Khách hàng",
+                "Mã giao dịch": transaction_code.strip(),
+                "Khách hàng": customer_name,
                 "CCCD/Mã KH": customer_id,
                 "Số điện thoại": phone,
                 "Tiền gửi": principal,
                 "Kỳ hạn": term,
                 "Lãi suất": rate,
-                "Ngày gửi": format_date(deposit_date),
-                "Ngày đáo hạn": format_date(maturity),
+                "Ngày gửi": fmt_date(deposit_date),
+                "Ngày đáo hạn": fmt_date(maturity),
                 "Số ngày": days,
                 "Phương thức trả lãi": payment_method,
                 "Phương thức đáo hạn": renewal,
                 "Tiền lãi": gross_interest,
-                "Thuế": tax,
+                "Thuế": total_tax,
                 "Lãi thực nhận": net_interest,
-                "Tiền gốc": principal,
-                "Tổng nhận": amount_at_maturity,
-                "Lãi suất rút trước hạn": early_rate
+                "Tiền nhận khi đáo hạn": maturity_payment,
+                "Tổng dòng tiền nhận": total_cashflow
             }
 
-            st.session_state.transaction_result = result
+            st.session_state.result = result
+            st.session_state.schedule = schedule
 
-            # Lưu lịch sử khi bấm tính toán.
-            if not any(
-                x["Mã giao dịch"] == transaction_code
-                for x in st.session_state.history
-            ):
+            # Không lưu trùng mã giao dịch
+            existing_codes = [
+                item["Mã giao dịch"]
+                for item in st.session_state.history
+            ]
+
+            if transaction_code.strip() not in existing_codes:
                 st.session_state.history.append(result)
 
-        result = st.session_state.transaction_result
+            st.success("Tính toán thành công!")
+
+        except Exception as error:
+            st.error(f"Không thể tính toán: {error}")
+
+    with col2:
+
+        st.markdown("#### 📑 Kết quả tính toán")
+
+        result = st.session_state.result
 
         if result:
-
-            st.markdown("### 💰 Tổng kết khoản tiền gửi")
 
             st.metric(
                 "Số tiền gốc",
@@ -765,26 +760,25 @@ with tabs[1]:
             )
 
             st.metric(
-                "Tổng tiền lãi dự kiến",
-                money(result["Tiền lãi"]),
-                delta=percent(result["Lãi suất"])
+                "Tổng tiền lãi trước thuế",
+                money(result["Tiền lãi"])
             )
 
             st.metric(
-                "Tiền lãi sau thuế",
+                "Tiền lãi thực nhận",
                 money(result["Lãi thực nhận"])
             )
 
             st.markdown(
                 f"""
                 <div class="success-box">
-                    <div style="font-size:14px;color:#166534">
-                        TỔNG TIỀN GỐC VÀ LÃI DỰ KIẾN
+                    <div style="color:#166534;font-size:14px">
+                        TIỀN NHẬN TẠI NGÀY ĐÁO HẠN
                     </div>
-                    <div style="font-size:28px;font-weight:800;color:#087443">
-                        {money(result["Tổng nhận"])}
+                    <div class="result-number">
+                        {money(result["Tiền nhận khi đáo hạn"])}
                     </div>
-                    <div style="font-size:13px;color:#166534">
+                    <div style="color:#166534">
                         Ngày đáo hạn: {result["Ngày đáo hạn"]}
                     </div>
                 </div>
@@ -792,21 +786,23 @@ with tabs[1]:
                 unsafe_allow_html=True
             )
 
-            st.markdown("#### 📌 Chi tiết khoản tiền gửi")
+            st.markdown("#### Thông tin giao dịch")
 
-            details = {
+            detail_df = pd.DataFrame({
                 "Thông tin": [
                     "Mã giao dịch",
                     "Khách hàng",
                     "CCCD/Mã khách hàng",
                     "Số điện thoại",
                     "Kỳ hạn",
+                    "Lãi suất",
                     "Ngày gửi",
                     "Ngày đáo hạn",
-                    "Số ngày gửi",
-                    "Lãi suất năm",
+                    "Số ngày",
                     "Phương thức trả lãi",
-                    "Phương thức đáo hạn"
+                    "Phương thức đáo hạn",
+                    "Tiền thuế",
+                    "Tổng dòng tiền nhận"
                 ],
                 "Giá trị": [
                     result["Mã giao dịch"],
@@ -814,100 +810,99 @@ with tabs[1]:
                     result["CCCD/Mã KH"],
                     result["Số điện thoại"],
                     result["Kỳ hạn"],
+                    fmt_percent(result["Lãi suất"]),
                     result["Ngày gửi"],
                     result["Ngày đáo hạn"],
                     result["Số ngày"],
-                    percent(result["Lãi suất"]),
                     result["Phương thức trả lãi"],
-                    result["Phương thức đáo hạn"]
+                    result["Phương thức đáo hạn"],
+                    money(result["Thuế"]),
+                    money(result["Tổng dòng tiền nhận"])
                 ]
-            }
+            })
 
             st.dataframe(
-                pd.DataFrame(details),
+                detail_df,
                 use_container_width=True,
                 hide_index=True
             )
 
-            st.markdown("#### 📅 Lịch trả lãi dự kiến")
+            st.markdown("#### 📅 Lịch trả lãi")
 
             schedule_df = pd.DataFrame(
-                schedule if calculate_button else []
+                st.session_state.schedule
             )
 
-            if not schedule_df.empty:
-                st.dataframe(
-                    schedule_df,
-                    use_container_width=True,
-                    hide_index=True
-                )
+            st.dataframe(
+                schedule_df,
+                use_container_width=True,
+                hide_index=True
+            )
 
-            st.markdown("#### 📤 Xuất kết quả")
+            st.markdown("#### 📤 Xuất báo cáo")
 
-            e1, e2 = st.columns(2)
+            download1, download2 = st.columns(2)
 
-            with e1:
-                excel = create_excel({
+            with download1:
+
+                excel_data = make_excel({
                     "Thong tin tien gui": pd.DataFrame([result]),
                     "Lich tra lai": schedule_df
                 })
 
                 st.download_button(
                     "📊 Tải Excel",
-                    data=excel,
-                    file_name="phieu_tinh_tien_gui.xlsx",
+                    data=excel_data,
+                    file_name="tien_gui_ngan_hang.xlsx",
                     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     use_container_width=True
                 )
 
-            with e2:
-                pdf = create_pdf(result)
+            with download2:
 
-                if pdf:
+                pdf_data = make_pdf(result)
+
+                if pdf_data:
+
                     st.download_button(
                         "📄 Tải PDF",
-                        data=pdf,
-                        file_name="phieu_tinh_tien_gui.pdf",
+                        data=pdf_data,
+                        file_name="phieu_tien_gui.pdf",
                         mime="application/pdf",
                         use_container_width=True
                     )
-                else:
-                    st.warning("Không thể tạo PDF. Kiểm tra thư viện reportlab.")
 
             st.info(
-                "Lưu ý: Tổng nhận tại ngày đáo hạn phụ thuộc phương thức "
-                "trả lãi. Với trả lãi định kỳ, tiền lãi đã được chi trả "
-                "theo từng kỳ và không cộng vào khoản nhận cuối kỳ."
+                "Đối với trả lãi định kỳ hoặc đầu kỳ, tiền lãi "
+                "được chi trả riêng. Vì vậy số tiền nhận tại đáo hạn "
+                "chỉ bao gồm tiền gốc, không cộng lại khoản lãi "
+                "đã trả trước đó."
             )
 
         else:
+
             st.markdown("""
             <div class="info-box">
-            <b>Chào mừng bạn đến với Smart Deposit!</b><br><br>
-            Nhập thông tin tiền gửi ở bên trái và nhấn
-            <b>TÍNH TOÁN TIỀN GỬI</b> để xem:
+            <b>Chào mừng đến với Smart Deposit!</b><br><br>
+            Nhập thông tin ở bên trái để xem:
             <ul>
                 <li>Tiền lãi dự kiến.</li>
-                <li>Tổng tiền gốc và lãi.</li>
                 <li>Ngày đáo hạn.</li>
+                <li>Tổng số tiền nhận.</li>
                 <li>Lịch trả lãi chi tiết.</li>
-                <li>Phiếu tính tiền gửi có thể xuất file.</li>
+                <li>Phiếu tính tiền gửi Excel và PDF.</li>
             </ul>
             </div>
             """, unsafe_allow_html=True)
 
 
-# ============================================================
-# TAB 3: SO SÁNH KỲ HẠN
-# ============================================================
+# =========================================================
+# TAB 3 - SO SÁNH KỲ HẠN
+# =========================================================
 
-with tabs[2]:
+with tab3:
 
     st.markdown("### 📈 So sánh lợi nhuận các kỳ hạn")
-
-    st.caption(
-        "Công cụ giúp khách hàng lựa chọn kỳ hạn có mức sinh lời phù hợp."
-    )
 
     compare_principal = st.number_input(
         "Số tiền muốn so sánh (VND)",
@@ -918,17 +913,20 @@ with tabs[2]:
     )
 
     compare_date = st.date_input(
-        "Ngày gửi dự kiến",
+        "Ngày bắt đầu gửi",
         value=date.today(),
         key="compare_date"
     )
 
     compare_terms = st.multiselect(
-        "Chọn các kỳ hạn muốn so sánh",
+        "Chọn kỳ hạn",
         list(st.session_state.rates.keys()),
         default=[
-            x for x in ["1 tháng", "3 tháng", "6 tháng", "12 tháng", "24 tháng"]
-            if x in st.session_state.rates
+            term for term in [
+                "1 tháng", "3 tháng", "6 tháng",
+                "12 tháng", "24 tháng"
+            ]
+            if term in st.session_state.rates
         ]
     )
 
@@ -938,12 +936,10 @@ with tabs[2]:
 
         for selected_term in compare_terms:
 
-            if selected_term == "Không kỳ hạn":
-                months = 1
-            else:
-                months = int(selected_term.split()[0])
-
-            maturity = add_months(compare_date, months)
+            maturity = get_maturity_date(
+                compare_date,
+                selected_term
+            )
 
             selected_rate = st.session_state.rates[selected_term]
 
@@ -951,8 +947,7 @@ with tabs[2]:
                 compare_principal,
                 selected_rate,
                 compare_date,
-                maturity,
-                convention
+                maturity
             )
 
             comparison.append({
@@ -962,7 +957,7 @@ with tabs[2]:
                 "Tiền gốc": compare_principal,
                 "Tiền lãi": interest,
                 "Tổng nhận": compare_principal + interest,
-                "Ngày đáo hạn": format_date(maturity)
+                "Ngày đáo hạn": fmt_date(maturity)
             })
 
         comparison_df = pd.DataFrame(comparison)
@@ -972,8 +967,8 @@ with tabs[2]:
         ]
 
         st.success(
-            f"Kỳ hạn có tiền lãi cao nhất trong các lựa chọn: "
-            f"{best['Kỳ hạn']} – {money(best['Tiền lãi'])}"
+            f"Kỳ hạn có lãi cao nhất: {best['Kỳ hạn']} "
+            f"với {money(best['Tiền lãi'])}"
         )
 
         st.dataframe(
@@ -993,47 +988,40 @@ with tabs[2]:
             y="Tiền lãi",
             color="Kỳ hạn",
             text_auto=".3s",
-            title="So sánh tiền lãi theo kỳ hạn"
+            title="So sánh tiền lãi giữa các kỳ hạn"
         )
 
-        fig.update_layout(
-            showlegend=False,
-            height=400,
-            yaxis_title="Tiền lãi (VND)"
+        fig.update_layout(height=400)
+
+        st.plotly_chart(
+            fig,
+            use_container_width=True
         )
-
-        st.plotly_chart(fig, use_container_width=True)
-
-        excel = create_excel({
-            "So sanh ky han": comparison_df
-        })
 
         st.download_button(
-            "📥 Xuất bảng so sánh Excel",
-            data=excel,
+            "📥 Xuất Excel",
+            data=make_excel({
+                "So sanh ky han": comparison_df
+            }),
             file_name="so_sanh_ky_han.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         )
 
     else:
-        st.info("Hãy chọn ít nhất một kỳ hạn để so sánh.")
+        st.info("Vui lòng chọn ít nhất một kỳ hạn.")
 
 
-# ============================================================
-# TAB 4: RÚT TRƯỚC HẠN
-# ============================================================
+# =========================================================
+# TAB 4 - RÚT TRƯỚC HẠN
+# =========================================================
 
-with tabs[3]:
+with tab4:
 
     st.markdown("### 💸 Mô phỏng rút tiền trước hạn")
 
-    st.caption(
-        "Giúp khách hàng biết số tiền lãi có thể bị giảm khi rút trước hạn."
-    )
+    left, right = st.columns(2)
 
-    c1, c2 = st.columns(2)
-
-    with c1:
+    with left:
 
         early_principal = st.number_input(
             "Số tiền gửi ban đầu (VND)",
@@ -1065,7 +1053,7 @@ with tabs[3]:
             key="original_term"
         )
 
-    with c2:
+    with right:
 
         withdrawal_date = st.date_input(
             "Ngày dự kiến rút",
@@ -1091,160 +1079,169 @@ with tabs[3]:
             key="tax_early"
         )
 
-    original_maturity = add_months(start_early, original_term)
+    maturity_early = add_months(
+        start_early,
+        original_term
+    )
 
     if withdrawal_date <= start_early:
+
         st.error("Ngày rút phải sau ngày gửi.")
-    elif withdrawal_date >= original_maturity:
+
+    elif withdrawal_date >= maturity_early:
+
         st.info(
             "Ngày rút đã đến hoặc sau ngày đáo hạn. "
-            "Không còn là trường hợp rút trước hạn."
+            "Đây không phải trường hợp rút trước hạn."
         )
+
     else:
 
-        elapsed_days = (withdrawal_date - start_early).days
+        elapsed_days = (
+            withdrawal_date - start_early
+        ).days
 
-        original_interest = calculate_interest(
+        interest_original = calculate_interest(
             early_principal,
             original_rate,
             start_early,
-            withdrawal_date,
-            convention
+            withdrawal_date
         )
 
-        early_interest = calculate_interest(
+        interest_early = calculate_interest(
             early_principal,
             penalty_rate,
             start_early,
-            withdrawal_date,
-            convention
+            withdrawal_date
         )
 
-        lost_interest = original_interest - early_interest
-
-        actual_interest = early_interest * (1 - tax_early / 100)
-
-        early_total = early_principal + actual_interest
-
-        col_a, col_b, col_c = st.columns(3)
-
-        col_a.metric(
-            "Số ngày thực gửi",
-            f"{elapsed_days} ngày"
+        lost_interest = max(
+            0,
+            interest_original - interest_early
         )
 
-        col_b.metric(
-            "Lãi nếu giữ theo lãi suất ban đầu",
-            money(original_interest)
+        net_early_interest = (
+            interest_early * (1 - tax_early / 100)
         )
 
-        col_c.metric(
+        received = early_principal + net_early_interest
+
+        a, b, c = st.columns(3)
+
+        a.metric("Số ngày đã gửi", f"{elapsed_days} ngày")
+
+        b.metric(
+            "Lãi theo lãi suất ban đầu",
+            money(interest_original)
+        )
+
+        c.metric(
             "Lãi khi rút trước hạn",
-            money(early_interest)
+            money(interest_early)
         )
 
         st.divider()
 
-        st.markdown("#### Kết quả mô phỏng")
+        x, y = st.columns(2)
 
-        r1, r2 = st.columns(2)
+        x.metric(
+            "Tiền lãi bị giảm",
+            money(lost_interest)
+        )
 
-        with r1:
-            st.metric(
-                "Tiền lãi bị giảm",
-                money(lost_interest),
-                delta=f"-{percent(lost_interest / original_interest * 100)}"
-                if original_interest > 0 else None,
-                delta_color="inverse"
-            )
-
-        with r2:
-            st.metric(
-                "Tổng tiền dự kiến nhận",
-                money(early_total)
-            )
+        y.metric(
+            "Tổng tiền dự kiến nhận",
+            money(received)
+        )
 
         st.markdown(
             f"""
             <div class="warning-box">
-            <b>Khuyến nghị:</b><br>
-            Nếu rút tiền vào ngày {format_date(withdrawal_date)},
-            khách hàng dự kiến nhận {money(early_total)}.
-            Khoản lãi bị giảm khoảng {money(lost_interest)}
-            so với lãi tính theo mức lãi suất ban đầu cho thời gian đã gửi.
+            <b>Thông tin cho khách hàng</b><br>
+            Nếu rút vào ngày {fmt_date(withdrawal_date)},
+            khách hàng dự kiến nhận {money(received)}.
+            <br>
+            Phần lãi giảm ước tính: {money(lost_interest)}.
             </div>
             """,
             unsafe_allow_html=True
         )
 
         st.caption(
-            "Mô phỏng giả định toàn bộ khoản tiền được rút trước hạn. "
-            "Lãi suất thực tế và cách xử lý rút trước hạn phải tuân theo "
-            "hợp đồng, quy định ngân hàng và pháp luật hiện hành."
+            "Đây là mô phỏng rút toàn bộ tiền gửi trước hạn. "
+            "Lãi suất thực tế phải căn cứ quy định của ngân hàng "
+            "và điều khoản tiền gửi."
         )
 
 
-# ============================================================
-# TAB 5: LỊCH SỬ GIAO DỊCH
-# ============================================================
+# =========================================================
+# TAB 5 - LỊCH SỬ
+# =========================================================
 
-with tabs[4]:
+with tab5:
 
-    st.markdown("### 📋 Quản lý lịch sử tính tiền gửi")
+    st.markdown("### 📋 Lịch sử giao dịch")
 
     history = st.session_state.history
 
     if history:
 
-        df_history = pd.DataFrame(history)
+        history_df = pd.DataFrame(history)
 
         search = st.text_input(
-            "🔍 Tìm theo mã giao dịch hoặc tên khách hàng",
+            "🔍 Tìm mã giao dịch hoặc tên khách hàng",
             placeholder="Nhập từ khóa..."
         )
 
         if search:
-            filtered = df_history[
-                df_history["Mã giao dịch"].astype(str).str.contains(
-                    search, case=False, na=False
-                ) |
-                df_history["Khách hàng"].astype(str).str.contains(
-                    search, case=False, na=False
+
+            filtered_df = history_df[
+                history_df["Mã giao dịch"].astype(str).str.contains(
+                    search,
+                    case=False,
+                    na=False
+                )
+                |
+                history_df["Khách hàng"].astype(str).str.contains(
+                    search,
+                    case=False,
+                    na=False
                 )
             ]
+
         else:
-            filtered = df_history
+
+            filtered_df = history_df
 
         st.dataframe(
-            filtered,
+            filtered_df,
             use_container_width=True,
             hide_index=True
         )
 
-        st.markdown("#### 📊 Thống kê lịch sử")
-
         a, b, c = st.columns(3)
 
-        a.metric("Số giao dịch", len(filtered))
+        a.metric(
+            "Số giao dịch",
+            len(filtered_df)
+        )
 
         b.metric(
             "Tổng tiền gửi",
-            money(filtered["Tiền gửi"].sum())
+            money(filtered_df["Tiền gửi"].sum())
         )
 
         c.metric(
             "Tổng lãi dự kiến",
-            money(filtered["Tiền lãi"].sum())
+            money(filtered_df["Tiền lãi"].sum())
         )
 
-        excel = create_excel({
-            "Lich su giao dich": filtered
-        })
-
         st.download_button(
-            "📥 Xuất toàn bộ lịch sử Excel",
-            data=excel,
-            file_name="lich_su_tien_gui.xlsx",
+            "📥 Xuất lịch sử Excel",
+            data=make_excel({
+                "Lich su giao dich": filtered_df
+            }),
+            file_name="lich_su_giao_dich.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         )
 
@@ -1252,52 +1249,59 @@ with tabs[4]:
 
             st.divider()
 
-            if st.checkbox("Tôi xác nhận muốn xóa toàn bộ lịch sử"):
-                if st.button(
-                    "🗑️ Xóa lịch sử",
-                    type="secondary"
-                ):
-                    st.session_state.history = []
-                    st.session_state.transaction_result = None
-                    st.rerun()
+            confirm_delete = st.checkbox(
+                "Tôi xác nhận muốn xóa toàn bộ lịch sử giao dịch."
+            )
+
+            if st.button(
+                "🗑️ Xóa toàn bộ lịch sử",
+                disabled=not confirm_delete
+            ):
+
+                st.session_state.history = []
+                st.session_state.result = None
+                st.session_state.schedule = []
+
+                st.rerun()
 
     else:
-        st.info(
-            "Chưa có dữ liệu. Hãy thực hiện tính toán tiền gửi "
-            "để tạo lịch sử giao dịch."
-        )
+
+        st.info("Chưa có giao dịch nào được ghi nhận.")
 
 
-# ============================================================
-# TAB 6: QUẢN LÝ LÃI SUẤT
-# ============================================================
+# =========================================================
+# TAB 6 - QUẢN LÝ LÃI SUẤT
+# =========================================================
 
-with tabs[5]:
+with tab6:
 
-    st.markdown("### ⚙️ Quản lý biểu lãi suất ngân hàng")
+    st.markdown("### ⚙️ Quản lý biểu lãi suất")
 
-    if role not in ["Nhân viên ngân hàng", "Quản trị viên"]:
+    if role not in [
+        "Nhân viên ngân hàng",
+        "Quản trị viên"
+    ]:
+
         st.warning(
             "Chức năng này dành cho nhân viên ngân hàng "
-            "hoặc quản trị viên."
+            "và quản trị viên."
         )
 
     else:
 
         st.markdown("""
         <div class="info-box">
-        <b>Hướng dẫn:</b> Cập nhật mức lãi suất áp dụng cho từng kỳ hạn.
-        Lãi suất sau khi lưu sẽ được sử dụng trong công cụ tính tiền gửi
-        và so sánh kỳ hạn.
+        Cập nhật biểu lãi suất áp dụng cho từng kỳ hạn.
+        Dữ liệu sau khi lưu sẽ được sử dụng trong công cụ tính toán.
         </div>
         """, unsafe_allow_html=True)
 
         rates_df = pd.DataFrame([
             {
-                "Kỳ hạn": k,
-                "Lãi suất (%/năm)": v
+                "Kỳ hạn": key,
+                "Lãi suất (%/năm)": value
             }
-            for k, v in st.session_state.rates.items()
+            for key, value in st.session_state.rates.items()
         ])
 
         edited_rates = st.data_editor(
@@ -1328,61 +1332,87 @@ with tabs[5]:
         ):
 
             try:
+
                 new_rates = {}
 
                 for _, row in edited_rates.iterrows():
+
                     name = str(row["Kỳ hạn"]).strip()
                     value = float(row["Lãi suất (%/năm)"])
 
-                    if not name or not math.isfinite(value):
-                        raise ValueError("Dữ liệu không hợp lệ.")
+                    if not name:
+                        raise ValueError(
+                            "Tên kỳ hạn không được để trống."
+                        )
+
+                    if not math.isfinite(value):
+                        raise ValueError(
+                            "Lãi suất không hợp lệ."
+                        )
 
                     if value < 0 or value > 30:
-                        raise ValueError("Lãi suất phải từ 0 đến 30%.")
+                        raise ValueError(
+                            "Lãi suất phải từ 0 đến 30%."
+                        )
 
                     if name in new_rates:
-                        raise ValueError("Kỳ hạn bị trùng.")
+                        raise ValueError(
+                            "Tên kỳ hạn không được trùng."
+                        )
+
+                    # Kiểm tra định dạng kỳ hạn
+                    if name != "Không kỳ hạn":
+                        months = get_term_months(name)
+
+                        if months <= 0:
+                            raise ValueError(
+                                f"Kỳ hạn '{name}' không hợp lệ."
+                            )
 
                     new_rates[name] = value
 
                 if not new_rates:
-                    raise ValueError("Biểu lãi suất không được để trống.")
+                    raise ValueError(
+                        "Biểu lãi suất không được để trống."
+                    )
 
                 st.session_state.rates = new_rates
 
-                st.success("Đã cập nhật biểu lãi suất thành công!")
+                st.success(
+                    "Cập nhật biểu lãi suất thành công!"
+                )
+
                 st.rerun()
 
-            except Exception as e:
-                st.error(f"Không thể lưu: {e}")
+            except Exception as error:
+
+                st.error(
+                    f"Không thể lưu biểu lãi suất: {error}"
+                )
 
         st.divider()
 
-        st.markdown("#### 📥 Tải biểu lãi suất")
-
-        rate_export = pd.DataFrame([
+        current_rates = pd.DataFrame([
             {
-                "Kỳ hạn": k,
-                "Lãi suất (%/năm)": v
+                "Kỳ hạn": key,
+                "Lãi suất (%/năm)": value
             }
-            for k, v in st.session_state.rates.items()
+            for key, value in st.session_state.rates.items()
         ])
 
-        excel_rates = create_excel({
-            "Bieu lai suat": rate_export
-        })
-
         st.download_button(
-            "Tải biểu lãi suất Excel",
-            data=excel_rates,
+            "📥 Tải biểu lãi suất Excel",
+            data=make_excel({
+                "Bieu lai suat": current_rates
+            }),
             file_name="bieu_lai_suat.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         )
 
 
-# ============================================================
+# =========================================================
 # 7. FOOTER
-# ============================================================
+# =========================================================
 
 st.divider()
 
@@ -1391,9 +1421,9 @@ st.markdown("""
     <b>🏦 SMART DEPOSIT</b><br>
     Hệ thống tính toán tiền gửi ngân hàng thông minh<br>
     <small>
-    Phiên bản 1.0 | Công cụ mô phỏng và hỗ trợ tính toán.<br>
-    Không thay thế hệ thống giao dịch, hợp đồng tiền gửi
-    hoặc biểu lãi suất chính thức của ngân hàng.
+    Phiên bản 2.0 | 2026<br>
+    Công cụ mô phỏng, không thay thế hệ thống giao dịch
+    chính thức của ngân hàng.
     </small>
 </div>
 """, unsafe_allow_html=True)
