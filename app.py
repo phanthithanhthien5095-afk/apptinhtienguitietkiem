@@ -61,7 +61,7 @@ def get_supabase_client(url, key):
 
 def connect_supabase():
     url = get_secret("SUPABASE_URL")
-    key = get_secret("SUPABASE_SERVICE_ROLE_KEY") or get_secret("SUPABASE_SECRET_KEY")
+    key = get_secret("SUPABASE_KEY") or get_secret("SUPABASE_SECRET_KEY")
     if not url or not key:
         return None, "Chưa cấu hình SUPABASE_URL và SUPABASE_SERVICE_ROLE_KEY trong Streamlit Secrets."
     try:
